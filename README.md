@@ -1,140 +1,124 @@
 # Node Passport Authentication API
 
-Este é um projeto de API de autenticação usando Node.js, Express, TypeScript e PostgreSQL com autenticação via Passport JWT.
+API de autenticação em Node.js, Express e TypeScript usando **Passport.js com a estratégia JWT**. O cadastro e o login retornam um token, e as rotas privadas são protegidas com token Bearer. Os dados ficam no PostgreSQL via Sequelize.
 
-## 🛠️ Tecnologias Utilizadas
+## 🛠️ Tecnologias
 
-- Node.js
-- TypeScript
+- Node.js + TypeScript
 - Express
-- PostgreSQL
-- Passport JWT
-- Sequelize
+- Passport.js + `passport-jwt`
+- JSON Web Token (`jsonwebtoken`)
+- Sequelize + PostgreSQL
+
+## 📁 Estrutura
+
+```
+src/
+├── server.ts               # configuração do Express e inicialização do Passport
+├── routes/api.ts           # definição das rotas
+├── config/passport.ts      # estratégia JWT, geração de token e middleware privateRoute
+├── controllers/apiController.ts
+├── models/User.ts          # modelo Sequelize da tabela users
+└── instances/pg.ts         # conexão com o PostgreSQL
+```
 
 ## 📋 Pré-requisitos
 
-- Node.js instalado
-- PostgreSQL instalado e configurado
-- Postman ou outra ferramenta similar para testar APIs
+- Node.js
+- PostgreSQL rodando, com um banco criado
+- Postman (ou similar) para testar
 
 ## ⚙️ Configuração
 
-1. Clone o repositório:
+1. Clone e instale as dependências:
 
 ```bash
 git clone https://github.com/joaoAlves77/node-passport.git
-```
-
-2. Instale as dependências:
-
-```bash
+cd node-passport
 npm install
 ```
 
-3. Configure as variáveis de ambiente:
+2. Copie o `template.env` para `.env` e preencha:
 
-- Copie o arquivo `template.env` para `.env`
-- Preencha as variáveis com suas configurações
+```env
+PORT=4000
 
-## 🚀 Endpoints da API
+PG_DB=auths
+PG_USER=postgres
+PG_PASSWORD=sua_senha
+PG_PORT=5432
 
-### 1. Registro de Usuário
-
-- **URL**: `/register`
-- **Método**: POST
-- **Body**:
-
-```json
-{
-  "email": "seu@email.com",
-  "password": "suasenha"
-}
+JWT_SECRET=uma_chave_secreta
 ```
 
-- **Resposta de Sucesso**:
+3. Crie a tabela de usuários:
 
-```json
-{
-  "id": 1,
-  "token": "seu-token-jwt"
-}
+```sql
+CREATE TABLE users (
+  id SERIAL PRIMARY KEY,
+  email VARCHAR(255) UNIQUE NOT NULL,
+  password VARCHAR(255) NOT NULL
+);
 ```
 
-### 2. Login
+4. Rode o servidor (o script `dev` usa o `nodemon`; se não tiver instalado, rode `npm i -D nodemon` antes):
 
-- **URL**: `/login`
-- **Método**: POST
-- **Body**:
-
-```json
-{
-  "email": "seu@email.com",
-  "password": "suasenha"
-}
+```bash
+npm run dev
 ```
 
-- **Resposta de Sucesso**:
+O servidor sobe na porta definida em `PORT` (`http://localhost:4000` no exemplo acima).
+
+## 🚀 Endpoints
+
+Base: `http://localhost:4000`
+
+> O servidor lê o corpo das requisições como **x-www-form-urlencoded**. No Postman, use Body → `x-www-form-urlencoded`.
+
+### `POST /register`
+
+Body: `email`, `password`
 
 ```json
-{
-  "status": true,
-  "token": "seu-token-jwt"
-}
+{ "id": 1, "token": "seu-token-jwt" }
 ```
 
-### 3. Listar Usuários (Rota Protegida)
+### `POST /login`
 
-- **URL**: `/list`
-- **Método**: GET
-- **Headers**:
-  - Authorization: Bearer {seu-token-jwt}
-- **Resposta de Sucesso**:
+Body: `email`, `password`
 
 ```json
-{
-  "list": ["email1@exemplo.com", "email2@exemplo.com"]
-}
+{ "status": true, "token": "seu-token-jwt" }
 ```
 
-## 🔧 Como Testar no Postman
+Com credenciais inválidas, retorna `{ "status": false }`.
 
-1. **Criar um novo usuário**:
+### `GET /list` (rota protegida)
 
-   - Abra o Postman
-   - Crie uma nova requisição POST para `http://localhost:PORTA/register`
-   - No body, selecione "raw" e "JSON"
-   - Insira o JSON com email e senha
-   - Envie a requisição
-   - Guarde o token retornado
+Header: `Authorization: Bearer <seu-token-jwt>`
 
-2. **Fazer login**:
+```json
+{ "list": ["email1@exemplo.com", "email2@exemplo.com"] }
+```
 
-   - Crie uma nova requisição POST para `http://localhost:PORTA/login`
-   - No body, insira as mesmas credenciais
-   - Envie a requisição
-   - Você receberá um novo token
+Sem token válido, retorna `401` com `{ "error": "Not Authorized" }`.
 
-3. **Listar usuários**:
-   - Crie uma nova requisição GET para `http://localhost:PORTA/list`
-   - Na aba Headers, adicione:
-     - Key: Authorization
-     - Value: Bearer {seu-token-jwt}
-   - Envie a requisição
-   - Você verá a lista de emails cadastrados
+## 🔒 Como a autenticação funciona
 
-## 🔒 Autenticação
+1. No cadastro ou login, a API gera um JWT com o `id` do usuário, assinado com `JWT_SECRET`.
+2. Nas rotas privadas, o middleware `privateRoute` usa a estratégia `passport-jwt` para ler o token do header `Authorization: Bearer`.
+3. A estratégia decodifica o token e busca o usuário pelo `id`. Se ele existir, a requisição segue; senão, retorna `401`.
 
-O projeto utiliza JWT (JSON Web Tokens) para autenticação. Para acessar rotas protegidas:
+## 🔧 Testando no Postman
 
-1. Obtenha um token através do registro ou login
-2. Inclua o token no header Authorization de suas requisições:
-   - `Authorization: Bearer seu-token-jwt`
+1. `POST /register` com `email` e `password` → guarde o `token`.
+2. `POST /login` com as mesmas credenciais → recebe um novo `token`.
+3. `GET /list` com o header `Authorization: Bearer <token>` → lista os e-mails cadastrados.
 
-## ⚠️ Observações
+## ⚠️ Limitações conhecidas
 
-- Certifique-se de que o PostgreSQL está rodando antes de iniciar a aplicação
-- As senhas neste exemplo não estão sendo criptografadas (em um ambiente de produção, use bcrypt ou similar)
-- O token JWT expira após um determinado período
+- As senhas são salvas e comparadas em texto puro. Em produção, use bcrypt ou similar.
+- O token JWT não tem expiração definida.
 
 ## 📄 Licença
 
