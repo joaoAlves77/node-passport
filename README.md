@@ -119,7 +119,3 @@ Sem token válido, retorna `401` com `{ "error": "Not Authorized" }`.
 
 - As senhas são salvas e comparadas em texto puro. Em produção, use bcrypt ou similar.
 - O token JWT não tem expiração definida.
-
-## 📄 Licença
-
-Este projeto está sob a licença MIT.
